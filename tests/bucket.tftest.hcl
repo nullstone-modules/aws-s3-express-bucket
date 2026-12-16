@@ -1,0 +1,88 @@
+# Run: tofu test
+
+mock_provider "ns" {
+  mock_data "ns_workspace" {
+    defaults = {
+      block_ref = "cache-abc"
+      aws_tags  = { "Stack" = "primary" }
+    }
+  }
+  mock_data "ns_connection" {
+    defaults = { outputs = {} }
+  }
+}
+
+mock_provider "aws" {
+  mock_data "aws_region" {
+    defaults = { region = "us-east-1" }
+  }
+}
+
+mock_provider "random" {
+  mock_resource "random_string" {
+    defaults = { result = "abcde" }
+  }
+}
+
+override_data {
+  target = data.ns_connection.network
+  values = { outputs = { vpc_id = "vpc-1", private_subnet_ids = ["subnet-a", "subnet-b", "subnet-c"] } }
+}
+
+override_data {
+  target = data.aws_subnet.private
+  values = { availability_zone_id = "use1-az6" }
+}
+
+run "places_bucket_in_network_zone" {
+  assert {
+    condition     = output.availability_zone_id == "use1-az6" && one(resource.aws_s3_directory_bucket.this.location).name == "use1-az6"
+    error_message = "bucket must be in the zone of the private subnets"
+  }
+
+  assert {
+    condition     = output.db_hostname == "cache-abc-abcde--use1-az6--x-s3"
+    error_message = "bucket name must end with the zone ID and --x-s3"
+  }
+
+  assert {
+    condition     = length(resource.aws_s3_bucket_server_side_encryption_configuration.this) == 0 && output.kms_key_arn == ""
+    error_message = "S3-managed keys must be the default"
+  }
+}
+
+# Shares state with the run above.
+run "zone_survives_subnet_changes" {
+  override_data {
+    target = data.aws_subnet.private
+    values = { availability_zone_id = "use1-az5" }
+  }
+
+  assert {
+    condition     = output.availability_zone_id == "use1-az6" && output.db_hostname == "cache-abc-abcde--use1-az6--x-s3"
+    error_message = "an existing bucket must not move when the network changes"
+  }
+}
+
+run "customer_managed_key" {
+  override_data {
+    target = data.ns_connection.kms_key
+    values = { outputs = { kms_key_arn = "arn:aws:kms:us-east-1:123456789012:key/11111111-1111-1111-1111-111111111111" } }
+  }
+
+  assert {
+    condition     = one(one(resource.aws_s3_bucket_server_side_encryption_configuration.this[0].rule).apply_server_side_encryption_by_default).kms_master_key_id == output.kms_key_arn && output.kms_key_arn != ""
+    error_message = "a connected key must encrypt the bucket"
+  }
+}
+
+run "rejects_unsupported_zones" {
+  command = plan
+
+  override_data {
+    target = data.aws_subnet.private
+    values = { availability_zone_id = "use1-az1" }
+  }
+
+  expect_failures = [terraform_data.zone_id]
+}
