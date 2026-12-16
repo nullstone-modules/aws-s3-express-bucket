@@ -15,7 +15,7 @@ The zone is chosen once. Later changes to the network do not move the bucket.
 ## Network access
 
 By default, private apps reach the bucket through the NAT Gateway.
-To use a free gateway endpoint instead, set `enable_s3express_endpoint` on `nullstone/aws-network`.
+To use a free gateway endpoint instead, set `s3express` to `true` in `vpc_endpoints` on `nullstone/aws-network`.
 On an existing VPC, create the `com.amazonaws.<region>.s3express` gateway endpoint yourself.
 
 ## Encryption
