@@ -1,0 +1,16 @@
+org_name: nullstone
+name: aws-s3-express-bucket
+friendly_name: S3 Express Bucket
+description: Creates a private S3 Express One Zone bucket for low-latency object storage in a single availability zone.
+category: datastore
+subcategory: ""
+provider_types:
+    - aws
+platform: s3express
+subplatform: ""
+type: ""
+appCategories: []
+is_public: true
+tool_name: opentofu
+include: []
+source_url: https://github.com/nullstone-modules/aws-s3-express-bucket
