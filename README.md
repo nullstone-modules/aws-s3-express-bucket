@@ -24,6 +24,29 @@ By default, the bucket is encrypted with S3-managed keys.
 Connect a `kms_key` datastore to use your own key.
 AWS allows only one customer-managed key for the life of a bucket, so switching keys later fails.
 
+## Lifecycle policies
+
+By default, objects are kept until they are deleted explicitly.
+Set `lifecycle_policies` to delete objects a number of days after they were created, or to abort incomplete multipart uploads.
+
+```hcl
+lifecycle_policies = [
+  {
+    id         = "expire-tmp"
+    filter     = { prefix = "tmp/" }
+    expiration = { days = 1 }
+  },
+  {
+    id                                     = "abort-uploads"
+    abort_incomplete_multipart_upload_days = 7
+  },
+]
+```
+
+The format matches `lifecycle_policies` on `nullstone/aws-s3-bucket`.
+S3 Express supports only part of it: a policy can filter by prefix and object size, expire by days, and abort multipart uploads.
+A policy that uses tags, dates, transitions, or noncurrent versions fails the plan.
+
 ## Using the bucket
 
 Add the `nullstone/aws-s3-express-access` capability to an app.
